@@ -17,6 +17,8 @@ import {
   fetchDashboardKanbanBoard,
   createDashboardKanbanTask,
   updateDashboardKanbanTask,
+  listDashboardKanbanBoards,
+  type DashboardKanbanBoard,
   type DashboardKanbanTask,
 } from './kanban-dashboard-proxy'
 
@@ -31,13 +33,37 @@ export type KanbanBackendMeta = {
   path?: string | null
 }
 
+export type KanbanBoardSummary = {
+  slug: string
+  name: string
+  description?: string | null
+  icon?: string | null
+  color?: string | null
+  archived: boolean
+  isCurrent: boolean
+  counts: Record<string, number>
+  total: number
+}
+
+export type KanbanBoardList = {
+  boards: KanbanBoardSummary[]
+  current: string
+}
+
 type KanbanBackend = {
   meta(): KanbanBackendMeta
-  list(): SwarmKanbanCard[] | Promise<SwarmKanbanCard[]>
-  create(input: CreateSwarmKanbanCardInput): SwarmKanbanCard | Promise<SwarmKanbanCard>
+  boards?(): KanbanBoardList | Promise<KanbanBoardList>
+  list(
+    boardSlug?: string | null,
+  ): SwarmKanbanCard[] | Promise<SwarmKanbanCard[]>
+  create(
+    input: CreateSwarmKanbanCardInput,
+    boardSlug?: string | null,
+  ): SwarmKanbanCard | Promise<SwarmKanbanCard>
   update(
     cardId: string,
     updates: UpdateSwarmKanbanCardInput,
+    boardSlug?: string | null,
   ): SwarmKanbanCard | null | Promise<SwarmKanbanCard | null>
 }
 
@@ -119,6 +145,48 @@ function dashboardTaskToCard(task: DashboardKanbanTask): SwarmKanbanCard {
   }
 }
 
+function fallbackBoardList(): KanbanBoardList {
+  return {
+    current: 'default',
+    boards: [
+      {
+        slug: 'default',
+        name: 'Default',
+        description: null,
+        icon: null,
+        color: null,
+        archived: false,
+        isCurrent: true,
+        counts: {},
+        total: 0,
+      },
+    ],
+  }
+}
+
+function normalizeDashboardBoard(
+  board: DashboardKanbanBoard,
+  current: string,
+): KanbanBoardSummary {
+  return {
+    slug: board.slug,
+    name: board.name ?? board.display_name ?? board.slug,
+    description: board.description ?? null,
+    icon: board.icon ?? null,
+    color: board.color ?? null,
+    archived: Boolean(board.archived),
+    isCurrent: Boolean(board.is_current) || board.slug === current,
+    counts: board.counts ?? {},
+    total:
+      typeof board.total === 'number'
+        ? board.total
+        : Object.values(board.counts ?? {}).reduce(
+            (sum, count) => sum + count,
+            0,
+          ),
+  }
+}
+
 type ClaudeTaskRow = {
   id: string
   title: string
@@ -156,21 +224,36 @@ function claudeWorkspacePath(): string {
 
 function claudeCliPath(): string | null {
   try {
-    const output = execFileSync('which', ['claude'], { encoding: 'utf8', timeout: 5_000 }).trim()
+    const output = execFileSync('which', ['claude'], {
+      encoding: 'utf8',
+      timeout: 5_000,
+    }).trim()
     return output || null
   } catch {
     return null
   }
 }
 
-function checkClaudeCli(): { ok: boolean; path?: string | null; reason?: string } {
+function checkClaudeCli(): {
+  ok: boolean
+  path?: string | null
+  reason?: string
+} {
   const cli = claudeCliPath()
   if (!cli) return { ok: false, reason: 'claude CLI not found on PATH' }
   try {
-    execFileSync(cli, ['--version'], { encoding: 'utf8', timeout: 10_000, env: { ...process.env, CLAUDE_HOME: claudeProfileRoot() } })
+    execFileSync(cli, ['--version'], {
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: { ...process.env, CLAUDE_HOME: claudeProfileRoot() },
+    })
     return { ok: true, path: cli }
   } catch (error) {
-    return { ok: false, path: cli, reason: error instanceof Error ? error.message : String(error) }
+    return {
+      ok: false,
+      path: cli,
+      reason: error instanceof Error ? error.message : String(error),
+    }
   }
 }
 
@@ -186,17 +269,20 @@ function detectClaudeKanban(): ClaudeDetection {
       cliPath: null,
       dbPath,
       workspacePath,
-      reason: 'Hermes Kanban storage not found; using the local Swarm Board fallback.',
+      reason:
+        'Hermes Kanban storage not found; using the local Swarm Board fallback.',
     }
   }
 
   const cli = checkClaudeCli()
   return {
     available: true,
-    cliPath: cli.ok ? cli.path ?? null : null,
+    cliPath: cli.ok ? (cli.path ?? null) : null,
     dbPath,
     workspacePath,
-    reason: cli.ok ? undefined : 'Hermes Kanban storage detected; CLI unavailable, using direct local storage access.',
+    reason: cli.ok
+      ? undefined
+      : 'Hermes Kanban storage detected; CLI unavailable, using direct local storage access.',
   }
 }
 
@@ -255,7 +341,9 @@ function normalizeTimestamp(value: unknown): number {
   return Date.now()
 }
 
-function mapClaudeStatus(status: string | null | undefined): SwarmKanbanCard['status'] {
+function mapClaudeStatus(
+  status: string | null | undefined,
+): SwarmKanbanCard['status'] {
   switch ((status ?? '').toLowerCase()) {
     case 'queued':
     case 'todo':
@@ -280,7 +368,9 @@ function mapClaudeStatus(status: string | null | undefined): SwarmKanbanCard['st
   }
 }
 
-function mapBoardStatus(status: SwarmKanbanCard['status'] | null | undefined): string {
+function mapBoardStatus(
+  status: SwarmKanbanCard['status'] | null | undefined,
+): string {
   switch (status) {
     case 'backlog':
       return 'queued'
@@ -350,8 +440,9 @@ const claudeBackend: KanbanBackend = {
       writable: detection.available,
       path: fs.existsSync(detection.dbPath) ? detection.dbPath : null,
       details: detection.available
-        ? detection.reason ?? `Hermes Kanban storage detected (${detection.cliPath ?? 'direct sqlite'}, ${detection.dbPath})`
-        : detection.reason ?? 'Hermes Kanban not detected.',
+        ? (detection.reason ??
+          `Hermes Kanban storage detected (${detection.cliPath ?? 'direct sqlite'}, ${detection.dbPath})`)
+        : (detection.reason ?? 'Hermes Kanban not detected.'),
     }
   },
   list() {
@@ -359,7 +450,8 @@ const claudeBackend: KanbanBackend = {
   },
   create(input) {
     const detection = detectClaudeKanban()
-    if (!detection.available) throw new Error(detection.reason ?? 'Hermes Kanban not detected')
+    if (!detection.available)
+      throw new Error(detection.reason ?? 'Hermes Kanban not detected')
     const nowSeconds = Math.floor(Date.now() / 1000)
     const taskId = `t_${randomUUID().replace(/-/g, '').slice(0, 8)}`
     const status = mapBoardStatus(input.status ?? 'backlog')
@@ -371,7 +463,9 @@ const claudeBackend: KanbanBackend = {
         sqliteQuote(taskId),
         sqliteQuote(input.title.trim()),
         sqliteQuote((input.spec ?? '').trim()),
-        input.assignedWorker?.trim() ? sqliteQuote(input.assignedWorker.trim()) : 'NULL',
+        input.assignedWorker?.trim()
+          ? sqliteQuote(input.assignedWorker.trim())
+          : 'NULL',
         sqliteQuote(status),
         '0',
         sqliteQuote(input.createdBy?.trim() || 'swarm2-kanban'),
@@ -383,28 +477,43 @@ const claudeBackend: KanbanBackend = {
     ].join(' ')
     runSqlite(detection.dbPath, statements)
     const created = readClaudeTask(taskId)
-    if (!created) throw new Error(`Created Hermes task ${taskId} but could not read it back`)
+    if (!created)
+      throw new Error(
+        `Created Hermes task ${taskId} but could not read it back`,
+      )
     return claudeTaskToCard(created)
   },
   update(cardId, updates) {
     const detection = detectClaudeKanban()
     if (!detection.available) return null
     const assignments: string[] = []
-    if (typeof updates.title === 'string' && updates.title.trim()) assignments.push(`title = ${sqliteQuote(updates.title.trim())}`)
-    if (typeof updates.spec === 'string') assignments.push(`body = ${sqliteQuote(updates.spec)}`)
-    if (updates.assignedWorker !== undefined) assignments.push(`assignee = ${updates.assignedWorker?.trim() ? sqliteQuote(updates.assignedWorker.trim()) : 'NULL'}`)
+    if (typeof updates.title === 'string' && updates.title.trim())
+      assignments.push(`title = ${sqliteQuote(updates.title.trim())}`)
+    if (typeof updates.spec === 'string')
+      assignments.push(`body = ${sqliteQuote(updates.spec)}`)
+    if (updates.assignedWorker !== undefined)
+      assignments.push(
+        `assignee = ${updates.assignedWorker?.trim() ? sqliteQuote(updates.assignedWorker.trim()) : 'NULL'}`,
+      )
     if (updates.status) {
       const status = mapBoardStatus(updates.status)
       assignments.push(`status = ${sqliteQuote(status)}`)
-      if (status === 'running') assignments.push(`started_at = coalesce(started_at, ${Math.floor(Date.now() / 1000)})`)
-      if (status === 'done') assignments.push(`completed_at = ${Math.floor(Date.now() / 1000)}`)
+      if (status === 'running')
+        assignments.push(
+          `started_at = coalesce(started_at, ${Math.floor(Date.now() / 1000)})`,
+        )
+      if (status === 'done')
+        assignments.push(`completed_at = ${Math.floor(Date.now() / 1000)}`)
       if (status !== 'done') assignments.push('completed_at = NULL')
     }
     if (assignments.length === 0) {
       const current = readClaudeTask(cardId)
       return current ? claudeTaskToCard(current) : null
     }
-    runSqlite(detection.dbPath, `update tasks set ${assignments.join(', ')} where id = ${sqliteQuote(cardId)};`)
+    runSqlite(
+      detection.dbPath,
+      `update tasks set ${assignments.join(', ')} where id = ${sqliteQuote(cardId)};`,
+    )
     const updated = readClaudeTask(cardId)
     return updated ? claudeTaskToCard(updated) : null
   },
@@ -430,8 +539,18 @@ const dashboardProxyBackend: KanbanBackend = {
         : 'Hermes Dashboard kanban plugin not detected.',
     }
   },
-  async list() {
-    const board = await fetchDashboardKanbanBoard()
+  async boards() {
+    const listing = await listDashboardKanbanBoards()
+    const current = listing.current || 'default'
+    return {
+      current,
+      boards: (listing.boards ?? []).map((board) =>
+        normalizeDashboardBoard(board, current),
+      ),
+    }
+  },
+  async list(boardSlug) {
+    const board = await fetchDashboardKanbanBoard(boardSlug || undefined)
     const cards: SwarmKanbanCard[] = []
     for (const column of board.columns) {
       for (const task of column.tasks) {
@@ -442,17 +561,20 @@ const dashboardProxyBackend: KanbanBackend = {
       (a, b) => b.updatedAt - a.updatedAt || a.title.localeCompare(b.title),
     )
   },
-  async create(input) {
-    const task = await createDashboardKanbanTask({
-      title: input.title.trim(),
-      body: (input.spec ?? '').trim() || undefined,
-      assignee: input.assignedWorker?.trim() || undefined,
-      status: mapLaneToDashboardStatus(input.status ?? 'backlog'),
-      created_by: input.createdBy?.trim() || 'hermes-workspace',
-    })
+  async create(input, boardSlug) {
+    const task = await createDashboardKanbanTask(
+      {
+        title: input.title.trim(),
+        body: (input.spec ?? '').trim() || undefined,
+        assignee: input.assignedWorker?.trim() || undefined,
+        status: mapLaneToDashboardStatus(input.status ?? 'backlog'),
+        created_by: input.createdBy?.trim() || 'hermes-workspace',
+      },
+      boardSlug || undefined,
+    )
     return dashboardTaskToCard(task)
   },
-  async update(cardId, updates) {
+  async update(cardId, updates, boardSlug) {
     const patch: Parameters<typeof updateDashboardKanbanTask>[1] = {}
     if (typeof updates.title === 'string' && updates.title.trim())
       patch.title = updates.title.trim()
@@ -462,7 +584,7 @@ const dashboardProxyBackend: KanbanBackend = {
     if (updates.status) patch.status = mapLaneToDashboardStatus(updates.status)
     if (Object.keys(patch).length === 0) {
       // No-op patches: just refetch.
-      const board = await fetchDashboardKanbanBoard()
+      const board = await fetchDashboardKanbanBoard(boardSlug || undefined)
       for (const column of board.columns) {
         for (const task of column.tasks) {
           if (task.id === cardId) return dashboardTaskToCard(task)
@@ -471,7 +593,11 @@ const dashboardProxyBackend: KanbanBackend = {
       return null
     }
     try {
-      const updated = await updateDashboardKanbanTask(cardId, patch)
+      const updated = await updateDashboardKanbanTask(
+        cardId,
+        patch,
+        boardSlug || undefined,
+      )
       return dashboardTaskToCard(updated)
     } catch (err) {
       if (err instanceof Error && err.message.includes('→ 404')) return null
@@ -515,19 +641,31 @@ export function getKanbanBackendMeta(): KanbanBackendMeta {
   return resolveKanbanBackend().meta()
 }
 
-export async function listKanbanCards(): Promise<SwarmKanbanCard[]> {
-  return Promise.resolve(resolveKanbanBackend().list())
+export async function listKanbanBoards(): Promise<KanbanBoardList> {
+  const backend = resolveKanbanBackend()
+  if (backend.boards) return Promise.resolve(backend.boards())
+  return fallbackBoardList()
+}
+
+export async function listKanbanCards(
+  boardSlug?: string | null,
+): Promise<SwarmKanbanCard[]> {
+  return Promise.resolve(resolveKanbanBackend().list(boardSlug))
 }
 
 export async function createKanbanCard(
   input: CreateSwarmKanbanCardInput,
+  boardSlug?: string | null,
 ): Promise<SwarmKanbanCard> {
-  return Promise.resolve(resolveKanbanBackend().create(input))
+  return Promise.resolve(resolveKanbanBackend().create(input, boardSlug))
 }
 
 export async function updateKanbanCard(
   cardId: string,
   updates: UpdateSwarmKanbanCardInput,
+  boardSlug?: string | null,
 ): Promise<SwarmKanbanCard | null> {
-  return Promise.resolve(resolveKanbanBackend().update(cardId, updates))
+  return Promise.resolve(
+    resolveKanbanBackend().update(cardId, updates, boardSlug),
+  )
 }
