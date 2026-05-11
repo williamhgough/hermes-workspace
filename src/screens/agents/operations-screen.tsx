@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { Link } from '@tanstack/react-router'
 import { motion } from 'motion/react'
 import { seedAgentPresets } from './agent-presets'
 import {
@@ -119,6 +120,12 @@ export function OperationsScreen() {
                 Outputs
               </button>
             </div>
+            <Link
+              to="/agent-ops"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--theme-border)] bg-[var(--theme-card)] px-4 py-2 text-sm font-medium text-[var(--theme-text)] shadow-sm transition-colors hover:bg-[var(--theme-card2)]"
+            >
+              Agent Ops
+            </Link>
             <Button
               className="bg-[var(--theme-accent)] text-primary-950 hover:bg-[var(--theme-accent-strong)]"
               onClick={() => setNewAgentOpen(true)}
@@ -152,7 +159,7 @@ export function OperationsScreen() {
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: 0.2 }}
             >
               <OrchestratorCard
                 totalAgents={agents.length}
@@ -165,7 +172,7 @@ export function OperationsScreen() {
                   key={agent.id}
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.04, duration: 0.22 }}
+                  transition={{ delay: index * 0.04, duration: 0.2 }}
                 >
                   <OperationsAgentCard
                     agent={agent}
@@ -177,7 +184,7 @@ export function OperationsScreen() {
                 type="button"
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: agents.length * 0.04, duration: 0.22 }}
+                transition={{ delay: agents.length * 0.04, duration: 0.2 }}
                 onClick={() => setNewAgentOpen(true)}
                 className="flex min-h-[19rem] flex-col items-center justify-center rounded-[1.5rem] border border-dashed border-[var(--theme-border)] bg-[var(--theme-card)] p-4 text-center shadow-[0_20px_60px_color-mix(in_srgb,var(--theme-shadow)_10%,transparent)] transition-colors hover:border-[var(--theme-accent)] hover:bg-[var(--theme-accent-soft)]"
               >

@@ -98,6 +98,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
     if (path.startsWith('/files')) return 2
     if (path.startsWith('/terminal')) return 3
     if (path.startsWith('/jobs')) return 4
+    if (path.startsWith('/agent-ops')) return 5
     if (path === '/swarm' || path.startsWith('/swarm2')) return 5
     if (path.startsWith('/memory')) return 6
     if (path.startsWith('/skills')) return 7
@@ -171,6 +172,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
     if (pathname.startsWith('/files')) return 'Files'
     if (pathname.startsWith('/jobs')) return 'Jobs'
     if (pathname.startsWith('/conductor')) return 'Conductor'
+    if (pathname.startsWith('/agent-ops')) return 'Agent Ops'
     if (pathname.startsWith('/operations')) return 'Operations'
     if (pathname.startsWith('/swarm2') || pathname === '/swarm') return 'Swarm'
     if (pathname.startsWith('/memory')) return 'Memory'
@@ -265,7 +267,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         currentIdx > prevIdx ? 'slide-enter-left' : 'slide-enter-right'
       setSlideClass(direction)
       // Remove class after animation completes
-      const timer = setTimeout(() => setSlideClass(''), 250)
+      const timer = setTimeout(() => setSlideClass(''), 200)
       prevTabIndexRef.current = currentIdx
       return () => clearTimeout(timer)
     }

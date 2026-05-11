@@ -1,6 +1,7 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
+  AiBrain03Icon,
   BrainIcon,
   Building01Icon,
   Cancel01Icon,
@@ -78,6 +79,13 @@ export const MOBILE_HAMBURGER_NAV_ITEMS = [
     match: (p: string) => p.startsWith('/operations'),
   },
   {
+    id: 'agent-ops',
+    label: 'Agent Ops',
+    icon: AiBrain03Icon,
+    to: '/agent-ops',
+    match: (p: string) => p.startsWith('/agent-ops'),
+  },
+  {
     id: 'swarm',
     label: 'Swarm',
     icon: UserGroupIcon,
@@ -132,7 +140,7 @@ export function HamburgerTrigger({ className }: { className?: string }) {
       aria-label="Open navigation menu"
       onClick={openHamburgerMenu}
       className={cn(
-        'flex items-center justify-center size-9 rounded-xl',
+        'flex min-h-11 min-w-11 items-center justify-center rounded-xl',
         'text-primary-400 hover:text-primary-200 active:scale-90 transition-all duration-150',
         'touch-manipulation select-none',
         className,
@@ -176,14 +184,14 @@ export function MobileHamburgerMenu() {
       <div
         className={cn(
           'fixed inset-0 z-[95] md:hidden',
-          'transition-transform duration-300 ease-in-out',
+          'transition-transform duration-200 ease-in-out',
           open ? 'translate-x-0' : 'pointer-events-none',
         )}
       >
         {/* Main content overlay — dims and shifts right when sidebar is open */}
         <div
           className={cn(
-            'absolute inset-0 transition-all duration-300 ease-in-out',
+            'absolute inset-0 transition-all duration-200 ease-in-out',
             open
               ? 'translate-x-72 opacity-40 scale-[0.92] rounded-2xl overflow-hidden'
               : 'translate-x-0 opacity-100 scale-100',
@@ -199,9 +207,11 @@ export function MobileHamburgerMenu() {
           'fixed top-0 left-0 bottom-0 z-[96] w-72 md:hidden',
           'shadow-2xl',
           'flex flex-col pt-[max(env(safe-area-inset-top,20px),20px)] pb-[max(env(safe-area-inset-bottom,20px),20px)]',
-          'transition-transform duration-300 ease-in-out',
+          'transition-transform duration-200 ease-in-out',
           open ? 'translate-x-0' : '-translate-x-full',
         )}
+        aria-hidden={!open}
+        {...(!open ? { inert: true } : {})}
         style={{
           background: 'var(--color-surface, #fff)',
           borderColor: 'var(--color-border, #e5e7eb)',
@@ -237,7 +247,7 @@ export function MobileHamburgerMenu() {
             type="button"
             aria-label="Close menu"
             onClick={() => setOpen(false)}
-            className="flex items-center justify-center size-8 rounded-full active:scale-90 transition-all"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full active:scale-90 transition-all"
             style={{ color: 'var(--color-muted, #888)' }}
           >
             <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={1.8} />
@@ -327,7 +337,7 @@ export function MobileHamburgerMenu() {
             <button
               type="button"
               onClick={() => handleNav('/settings')}
-              className="flex items-center justify-center size-9 rounded-xl active:bg-white/10 transition-colors"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-xl active:bg-white/10 transition-colors"
               aria-label="Settings"
               style={{ color: 'var(--color-ink-muted, #888)' }}
             >
@@ -347,7 +357,7 @@ export function MobileHamburgerMenu() {
                 const next = getThemeVariant(current, dark ? 'light' : 'dark')
                 setTheme(next)
               }}
-              className="flex items-center justify-center size-9 rounded-xl active:bg-white/10 transition-colors"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-xl active:bg-white/10 transition-colors"
               aria-label="Toggle theme"
               style={{ color: 'var(--color-ink-muted, #888)' }}
             >

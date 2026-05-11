@@ -667,11 +667,11 @@ code {
 }
 
 .page-transition.slide-enter-left {
-  animation: slide-in-from-left 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  animation: slide-in-from-left 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 .page-transition.slide-enter-right {
-  animation: slide-in-from-right 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  animation: slide-in-from-right 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 /* Chat panel: force all content to respect panel width */
